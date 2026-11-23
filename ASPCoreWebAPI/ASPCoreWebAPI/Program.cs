@@ -21,6 +21,15 @@ if (OperatingSystem.IsWindows())
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Local development overrides. Ye file git me commit nahi hoti aur publish
+// bhi nahi hoti. Isse backend ko kisi bhi environment/mode me (dotnet run,
+// Visual Studio, ya bin se direct exe) chalane par local Postgres/JWT
+// settings mil jaati hain. Env variables ko baad me re-add kiya hai taaki
+// deployment (Render) par wo hi jeetein.
+builder.Configuration
+    .AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
+    .AddEnvironmentVariables();
+
 // Firebase initialize (sirf ek baar)
 var firebaseKeyPath = builder.Configuration["Firebase:ServiceAccountKeyPath"];
 if (string.IsNullOrWhiteSpace(firebaseKeyPath))
@@ -56,11 +65,52 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowReactApp", policy =>
     {
-        policy.WithOrigins(corsOrigins)
-              .AllowAnyHeader()
+        // Development me localhost/127.0.0.1/LAN se kisi bhi port par
+        // chalne wale frontend ko allow karo. Warna CRA kabhi 3001 par
+        // khud shift ho jata hai ya browser 127.0.0.1 use karta hai aur
+        // fetch CORS par block hokar "Server se connection nahi ho pa
+        // raha" dikhata hai.
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.SetIsOriginAllowed(IsLocalDevOrigin);
+        }
+        else
+        {
+            policy.WithOrigins(corsOrigins);
+        }
+
+        policy.AllowAnyHeader()
               .AllowAnyMethod();
     });
 });
+
+static bool IsLocalDevOrigin(string origin)
+{
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        return false;
+
+    if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+        return false;
+
+    var host = uri.Host;
+
+    if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        host == "127.0.0.1" ||
+        host == "::1")
+        return true;
+
+    // LAN IPs (phone/tablet se test karne ke liye)
+    if (host.StartsWith("192.168.", StringComparison.Ordinal) ||
+        host.StartsWith("10.", StringComparison.Ordinal))
+        return true;
+
+    if (host.StartsWith("172.", StringComparison.Ordinal) &&
+        int.TryParse(host.Split('.')[1], out var second) &&
+        second >= 16 && second <= 31)
+        return true;
+
+    return false;
+}
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -207,7 +257,12 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-if (app.Environment.IsDevelopment())
+// Development me frontend http://localhost:5083 par baat karta hai.
+// HttpsRedirection yahan request ko https://localhost:7283 par bhej deta
+// hai, jahan self-signed cert browser block kar deta hai aur frontend ko
+// "Server se connection nahi ho pa raha" milta hai. Isliye sirf non-dev
+// (deployment) me redirect karo.
+if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }

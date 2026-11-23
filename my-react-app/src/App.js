@@ -76,7 +76,7 @@ function App() {
           change par employee/admin pages ka data reset na ho. */}
       <LeaveProvider>
       <Routes>
-        <Route path="/" element={<Signup />} />
+        <Route path="/" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
