@@ -24,4 +24,10 @@
     <Folder Include="config\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="appsettings.Local.json"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>
